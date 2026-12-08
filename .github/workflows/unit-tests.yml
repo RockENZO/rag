@@ -18,6 +18,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      # llama-index-core needs Python 3.11+, so the 3.10 job skips the retrieval test.
+      - name: Install llama-index-core for the retrieval test
+        if: matrix.python-version == '3.12'
+        run: python -m pip install llama-index-core==0.14.26
       - name: Run helper tests
         env:
           PYTHONPATH: src
