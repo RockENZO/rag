@@ -1,7 +1,7 @@
 """Unit tests for the geocoding helper (stdlib only, fake client)."""
 import unittest
 
-from location import geocode_location
+from location import geocode_location, parse_location_reply
 
 
 class FakeClient:
@@ -37,6 +37,24 @@ class GeocodeLocationTests(unittest.TestCase):
         self.assertIn("Error geocoding Paris", message)
         self.assertIn("billing", message)
         self.assertNotIn("Could not find", message)
+
+
+class ParseLocationReplyTests(unittest.TestCase):
+    def test_plain_location_keeps_its_casing(self):
+        self.assertEqual(parse_location_reply("NYC"), "NYC")
+        self.assertEqual(parse_location_reply("McLaren Vale"), "McLaren Vale")
+
+    def test_quotes_label_and_full_stop_are_removed(self):
+        self.assertEqual(parse_location_reply('  "Paris."  '), "Paris")
+        self.assertEqual(parse_location_reply("Location: Adelaide, Australia."), "Adelaide, Australia")
+
+    def test_only_the_first_line_is_used(self):
+        self.assertEqual(parse_location_reply("Tokyo\nThe query asks about Tokyo."), "Tokyo")
+
+    def test_none_variants_mean_no_location(self):
+        for reply in ["none", "None.", "'none'", "NONE", "", "   ", None, "Location: none"]:
+            with self.subTest(reply=reply):
+                self.assertIsNone(parse_location_reply(reply))
 
 
 if __name__ == "__main__":

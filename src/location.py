@@ -1,4 +1,25 @@
-"""Geocoding helper kept separate from the interactive demo for testability."""
+"""Location helpers kept separate from the interactive demo for testability."""
+
+_QUOTES_AND_TRAILING = " \t\"'`.!"
+_NO_LOCATION = {"", "none", "n/a", "no location", "unknown"}
+
+
+def parse_location_reply(reply):
+    """Return the location named in the LLM's reply, or ``None`` if there is none.
+
+    The model is asked to answer with just the place or ``none``, but small
+    models often add quotes, a full stop or a ``Location:`` label. The
+    original casing is kept: ``str.title()`` turned "NYC" into "Nyc" and
+    "McLaren Vale" into "Mclaren Vale".
+    """
+    lines = (reply or "").strip().splitlines()
+    text = lines[0] if lines else ""
+    if text.lower().startswith("location:"):
+        text = text[len("location:"):]
+    text = text.strip(_QUOTES_AND_TRAILING)
+    if text.lower() in _NO_LOCATION:
+        return None
+    return text
 
 
 def geocode_location(gmaps, location):

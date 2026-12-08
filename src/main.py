@@ -1,10 +1,11 @@
 import os
-from llama_index.core import VectorStoreIndex, Document, PromptTemplate
+from llama_index.core import PromptTemplate
 from llama_index.embeddings.fastembed import FastEmbedEmbedding
 from llama_index.llms.groq import Groq
 from googlemaps import Client as GoogleMapsClient
 
-from location import geocode_location
+from location import geocode_location, parse_location_reply
+from retrieval import build_query_engine, restaurant_documents
 
 # Disable tokenizers parallelism warning
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
@@ -36,19 +37,26 @@ qa_prompt = PromptTemplate(qa_prompt_tmpl)
 
 # Interactive restaurant recommendation RAG
 while True:
-    user_query = input("Enter your restaurant query (e.g., 'restaurants near Paris') or 'quit' to exit: ")
+    try:
+        user_query = input("Enter your restaurant query (e.g., 'restaurants near Paris') or 'quit' to exit: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        break
     if user_query.lower() == 'quit':
         break
-    
-    # Use LLM to extract location from query
-    location_prompt = f"Extract the city or location name from this query. If no location is mentioned, respond with 'none'. Query: '{user_query}'"
-    location_response = llm.complete(location_prompt).text.strip().lower()
-    
-    if location_response == 'none' or not location_response:
-        print("Please specify a location in your query, e.g., 'restaurants near Paris'.")
+    if not user_query:
         continue
     
-    location_str = location_response.title()  # Capitalize for geocoding
+    # Use LLM to extract location from query
+    location_prompt = (
+        "Extract the city or location name from this query. Reply with only the "
+        f"location name, or 'none' if no location is mentioned. Query: '{user_query}'"
+    )
+    location_str = parse_location_reply(llm.complete(location_prompt).text)
+
+    if location_str is None:
+        print("Please specify a location in your query, e.g., 'restaurants near Paris'.")
+        continue
     
     # Geocode to get lat/lng. The helper separates API failures from an empty
     # result so each gets an actionable message.
@@ -65,17 +73,9 @@ while True:
         restaurants = places_result.get('results', [])[:10]  # Top 10
 
         if restaurants:
-            # Create LlamaIndex documents for RAG
-            documents = []
-            for r in restaurants:
-                text = f"Name: {r['name']}, Rating: {r.get('rating', 'N/A')}, Address: {r.get('vicinity', 'N/A')}, Price Level: {r.get('price_level', 'N/A')}"
-                documents.append(Document(text=text))
-
-            # Build vector index with LlamaIndex
-            index = VectorStoreIndex.from_documents(documents, embed_model=embed_model)
-
-            # Create query engine with LlamaIndex
-            query_engine = index.as_query_engine(llm=llm, text_qa_template=qa_prompt)
+            # Index the fetched restaurants and retrieve all of them as context
+            documents = restaurant_documents(restaurants)
+            query_engine = build_query_engine(documents, embed_model, llm, qa_prompt)
 
             # Run the RAG query
             response = query_engine.query(user_query)
