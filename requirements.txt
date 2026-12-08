@@ -1,8 +1,6 @@
-langchain
-langchain-groq
-llama-index
+# Python 3.11 or 3.12: llama-index-embeddings-fastembed 0.8 supports >=3.11,<3.13.
+llama-index-core>=0.14,<0.15
 llama-index-llms-groq
-llama-index-embeddings-fastembed
-llama-index-langchain
+llama-index-embeddings-fastembed>=0.8,<0.9
 fastembed
 googlemaps

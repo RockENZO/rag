@@ -12,16 +12,16 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.10', '3.12']
+        python-version: ['3.11', '3.12']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      # llama-index-core needs Python 3.11+, so the 3.10 job skips the retrieval test.
-      - name: Install llama-index-core for the retrieval test
-        if: matrix.python-version == '3.12'
-        run: python -m pip install llama-index-core==0.14.26
+      # Installing the real requirements catches packages that do not exist or do not
+      # resolve on a supported Python, and lets the retrieval test run on both versions.
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt
       - name: Run helper tests
         env:
           PYTHONPATH: src
