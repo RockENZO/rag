@@ -12,10 +12,13 @@ def parse_location_reply(reply):
     original casing is kept: ``str.title()`` turned "NYC" into "Nyc" and
     "McLaren Vale" into "Mclaren Vale".
     """
-    lines = (reply or "").strip().splitlines()
-    text = lines[0] if lines else ""
+    text = (reply or "").strip()
+    # Drop the label before taking the first line, so "Location:\nParis"
+    # still yields "Paris" instead of an empty first line.
     if text.lower().startswith("location:"):
         text = text[len("location:"):]
+    lines = text.strip().splitlines()
+    text = lines[0] if lines else ""
     text = text.strip(_QUOTES_AND_TRAILING)
     if text.lower() in _NO_LOCATION:
         return None
