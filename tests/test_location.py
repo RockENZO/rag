@@ -51,6 +51,12 @@ class ParseLocationReplyTests(unittest.TestCase):
     def test_only_the_first_line_is_used(self):
         self.assertEqual(parse_location_reply("Tokyo\nThe query asks about Tokyo."), "Tokyo")
 
+    def test_label_on_its_own_line_still_finds_the_location(self):
+        self.assertEqual(parse_location_reply("Location:\nParis"), "Paris")
+        self.assertEqual(parse_location_reply("Location:\n\n  Adelaide, Australia.\n"), "Adelaide, Australia")
+        self.assertIsNone(parse_location_reply("Location:\nnone"))
+        self.assertIsNone(parse_location_reply("Location:"))
+
     def test_none_variants_mean_no_location(self):
         for reply in ["none", "None.", "'none'", "NONE", "", "   ", None, "Location: none"]:
             with self.subTest(reply=reply):
