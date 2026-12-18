@@ -25,6 +25,29 @@ def parse_location_reply(reply):
     return text
 
 
+LOCATION_PROMPT = (
+    "Extract the city or location name from this query. Reply with only the "
+    "location name, or 'none' if no location is mentioned. Query: '{query}'"
+)
+
+
+def extract_location(llm, query):
+    """Return ``(location, None)``, ``(None, None)`` or ``(None, user_message)``.
+
+    ``(None, None)`` means the model found no location in the query. A failed
+    LLM call (network, invalid key, rate limit) returns a message instead of
+    raising, so one bad request does not end the interactive session.
+    """
+    try:
+        reply = llm.complete(LOCATION_PROMPT.format(query=query)).text
+    except Exception as exc:  # noqa: BLE001 - the demo must keep running
+        return None, (
+            f"Error asking the LLM for the location: {exc}. Check GROQ_API_KEY, "
+            "network access and Groq rate limits."
+        )
+    return parse_location_reply(reply), None
+
+
 def geocode_location(gmaps, location):
     """Return ``((lat, lng), None)`` or ``(None, user_message)``.
 

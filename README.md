@@ -12,7 +12,7 @@ This project is a Retrieval-Augmented Generation (RAG) system for restaurant rec
 
 This is a small learning/demo project, not a production restaurant recommender. It retrieves one page of roughly 10 nearby restaurants, indexes those records and passes all of them to the LLM as context; for data this small, passing the same rows directly in the prompt would likely be simpler and cheaper, and the vector index is mainly here to demonstrate a RAG pipeline. Recommendations depend on Google Maps data, the model's interpretation and the extracted location, so they can be incomplete or wrong. There is no accuracy benchmark.
 
-Unit tests cover the location parsing and geocoding helpers (stdlib only) and check that every fetched restaurant reaches the LLM (needs `llama-index-core` from `requirements.txt`, using its mock embedding and LLM; skipped when it is not installed). No API key is needed:
+Unit tests cover the LLM location extraction, location parsing and geocoding helpers (stdlib only, with fake clients) and check that every fetched restaurant reaches the LLM (needs `llama-index-core` from `requirements.txt`, using its mock embedding and LLM; skipped when it is not installed). No API key is needed:
 
 ```sh
 PYTHONPATH=src python -m unittest discover -s tests -v

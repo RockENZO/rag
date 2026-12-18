@@ -4,7 +4,7 @@ from llama_index.embeddings.fastembed import FastEmbedEmbedding
 from llama_index.llms.groq import Groq
 from googlemaps import Client as GoogleMapsClient
 
-from location import geocode_location, parse_location_reply
+from location import extract_location, geocode_location
 from retrieval import build_query_engine, restaurant_documents
 
 # Disable tokenizers parallelism warning
@@ -47,13 +47,11 @@ while True:
     if not user_query:
         continue
     
-    # Use LLM to extract location from query
-    location_prompt = (
-        "Extract the city or location name from this query. Reply with only the "
-        f"location name, or 'none' if no location is mentioned. Query: '{user_query}'"
-    )
-    location_str = parse_location_reply(llm.complete(location_prompt).text)
-
+    # Use the LLM to extract the location; an API failure is reported, not raised.
+    location_str, message = extract_location(llm, user_query)
+    if message:
+        print(message)
+        continue
     if location_str is None:
         print("Please specify a location in your query, e.g., 'restaurants near Paris'.")
         continue
@@ -71,16 +69,22 @@ while True:
         # Use Google Maps Places API for nearby restaurants
         places_result = gmaps.places_nearby(location=(lat, lng), radius=5000, type='restaurant')
         restaurants = places_result.get('results', [])[:10]  # Top 10
-
-        if restaurants:
-            # Index the fetched restaurants and retrieve all of them as context
-            documents = restaurant_documents(restaurants)
-            query_engine = build_query_engine(documents, embed_model, llm, qa_prompt)
-
-            # Run the RAG query
-            response = query_engine.query(user_query)
-            print("Restaurant Recommendations:", response)
-        else:
-            print("No restaurants found near that location.")
     except Exception as e:
         print(f"Error fetching restaurants: {e}. Ensure Places API is enabled for your Google Maps key.")
+        continue
+
+    if not restaurants:
+        print("No restaurants found near that location.")
+        continue
+
+    try:
+        # Index the fetched restaurants and retrieve all of them as context
+        documents = restaurant_documents(restaurants)
+        query_engine = build_query_engine(documents, embed_model, llm, qa_prompt)
+
+        # Run the RAG query
+        response = query_engine.query(user_query)
+        print("Restaurant Recommendations:", response)
+    except Exception as e:
+        # Groq or embedding failures used to be reported as a Places API problem.
+        print(f"Error generating recommendations: {e}. Check GROQ_API_KEY, network access and Groq rate limits.")
