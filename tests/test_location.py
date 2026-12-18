@@ -1,7 +1,7 @@
 """Unit tests for the geocoding helper (stdlib only, fake client)."""
 import unittest
 
-from location import geocode_location, parse_location_reply
+from location import extract_location, geocode_location, parse_location_reply
 
 
 class FakeClient:
@@ -65,3 +65,32 @@ class ParseLocationReplyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeLLM:
+    def __init__(self, reply=None, error=None):
+        self.reply = reply
+        self.error = error
+        self.prompts = []
+
+    def complete(self, prompt):
+        self.prompts.append(prompt)
+        if self.error:
+            raise self.error
+        return type("Completion", (), {"text": self.reply})()
+
+
+class ExtractLocationTests(unittest.TestCase):
+    def test_reply_is_parsed_and_query_reaches_prompt(self):
+        llm = FakeLLM('Location: "McLaren Vale".')
+        self.assertEqual(extract_location(llm, "wineries near {McLaren Vale}"), ("McLaren Vale", None))
+        self.assertIn("Query: 'wineries near {McLaren Vale}'", llm.prompts[0])
+
+    def test_no_location_is_not_an_error(self):
+        self.assertEqual(extract_location(FakeLLM("none"), "good pizza"), (None, None))
+
+    def test_llm_failure_returns_message_instead_of_raising(self):
+        location, message = extract_location(FakeLLM(error=ConnectionError("timed out")), "pizza in Paris")
+        self.assertIsNone(location)
+        self.assertIn("Error asking the LLM for the location: timed out", message)
+        self.assertIn("GROQ_API_KEY", message)
